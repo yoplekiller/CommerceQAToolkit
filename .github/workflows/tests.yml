@@ -64,7 +64,8 @@ jobs:
     name: 배포 (Render) + 배포 확인
     # 테스트가 전부 통과한 main push 에서만. Deploy Hook 이 없으면 배포는 건너뛰고 안내만 남긴다.
     needs: [api, e2e]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # 수동 실행(workflow_dispatch)도 포함 — 재배포만 다시 하고 싶을 때 Actions 화면에서 Run workflow
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
