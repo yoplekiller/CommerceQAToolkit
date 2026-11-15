@@ -64,6 +64,15 @@ def create_app(db_path: str | None = None) -> FastAPI:
             "transitions": {k: sorted(v) for k, v in services.ALLOWED_TRANSITIONS.items()},
         }
 
+    @app.get("/version", include_in_schema=False)
+    def version():
+        """지금 떠 있는 서버의 코드 버전. CI 가 배포 후 '내가 올린 커밋이 실제로 떴는지' 확인하는 데 쓴다.
+
+        Render 는 빌드한 커밋을 RENDER_GIT_COMMIT 환경변수로 넣어준다. 로컬에선 GIT_COMMIT 또는 'local'.
+        """
+        commit = os.getenv("RENDER_GIT_COMMIT") or os.getenv("GIT_COMMIT") or "local"
+        return {"commit": commit, "app_version": app.version}
+
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(service.router)
     app.include_router(qa.router)

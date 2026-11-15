@@ -59,3 +59,29 @@ jobs:
         with:
           name: playwright-traces
           path: test-results/
+
+  deploy:
+    name: 배포 (Render) + 배포 확인
+    # 테스트가 전부 통과한 main push 에서만. Deploy Hook 이 없으면 배포는 건너뛰고 안내만 남긴다.
+    needs: [api, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      BASE_URL: https://commerce-qa-toolkit.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy Hook 없음 → 건너뜀
+        if: env.RENDER_DEPLOY_HOOK == ''
+        run: |
+          echo "RENDER_DEPLOY_HOOK 시크릿이 없어 자동 배포를 건너뜀 (Render 에서 Manual Deploy 필요)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 배포 요청
+        if: env.RENDER_DEPLOY_HOOK != ''
+        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK" > /dev/null
+      - uses: actions/setup-python@v5
+        if: env.RENDER_DEPLOY_HOOK != ''
+        with:
+          python-version: "3.12"
+      - name: 올린 커밋이 실제로 떴는지 + 스모크 체크
+        if: env.RENDER_DEPLOY_HOOK != ''
+        run: python scripts/wait_for_deploy.py "$BASE_URL" "$GITHUB_SHA" --timeout 900

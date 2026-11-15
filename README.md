@@ -39,7 +39,7 @@
 
 데모: https://commerce-qa-toolkit.onrender.com · API 문서: https://commerce-qa-toolkit.onrender.com/docs
 
-`render.yaml`(Render Blueprint) 설정으로 배포되고, main 에 push 하면 자동 재배포된다. 데모는 `DEMO_MODE=true` 라서 화면이 QA 토큰을 자동으로 채운다(가짜 데이터라 공개해도 되는 경우에만 켤 것).
+`render.yaml`(Render Blueprint) 설정으로 배포된다. main 에 push 하면 CI 가 **테스트 통과 후에만** Render Deploy Hook 을 호출하고, `/version` 을 폴링해 **올린 커밋이 실제로 떴는지 + 주요 화면 스모크**까지 확인한다 (`scripts/wait_for_deploy.py`, GitHub Secret `RENDER_DEPLOY_HOOK` 필요 — 없으면 배포 단계는 건너뜀). 데모는 `DEMO_MODE=true` 라서 화면이 QA 토큰을 자동으로 채운다(가짜 데이터라 공개해도 되는 경우에만 켤 것).
 무료 플랜은 15분간 요청이 없으면 잠들고 깨어날 때 데이터가 초기화된다(`AUTO_SEED=true` 로 기본 상품 자동 생성). 첫 접속은 30초 정도 걸릴 수 있다.
 
 ## Slack 슬래시 커맨드 (`/qa`)
