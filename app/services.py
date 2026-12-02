@@ -419,7 +419,14 @@ def create_order(
             (order_id, PAID, actor, ts),
         )
         if coupon_id is not None:
-            conn.execute("UPDATE coupons SET used_order_id = ? WHERE id = ?", (order_id, coupon_id))
+            # 검사(_validate_coupon)와 사용 처리 사이에 같은 쿠폰으로 다른 주문이 끼어들 수 있어서
+            # "아직 안 쓴 쿠폰일 때만" 조건부로 표시한다. 0건이면 트랜잭션 전체(재고 차감 포함)를 되돌린다 (S7)
+            cur = conn.execute(
+                "UPDATE coupons SET used_order_id = ? WHERE id = ? AND used_order_id IS NULL",
+                (order_id, coupon_id),
+            )
+            if cur.rowcount == 0:
+                raise DomainError("COUPON_ALREADY_USED", "이미 사용한 쿠폰입니다.", 409)
     return get_order(conn, order_id)
 
 
@@ -490,10 +497,19 @@ def change_status(
         )
     ts = _ts()
     with conn:
-        conn.execute(
-            "UPDATE orders SET status = ?, updated_at = ?, cancel_reason = COALESCE(?, cancel_reason) WHERE id = ?",
-            (to_status, ts, reason, order_id),
+        # 상태를 읽은 뒤 바꾸기 전에 다른 요청이 먼저 바꿨을 수 있어서 "읽은 상태 그대로일 때만" 바꾼다.
+        # 조건이 없으면 동시 취소 N건이 전부 성공해 재고·쿠폰이 N번 복구된다 (S22)
+        cur = conn.execute(
+            "UPDATE orders SET status = ?, updated_at = ?, cancel_reason = COALESCE(?, cancel_reason) "
+            "WHERE id = ? AND status = ?",
+            (to_status, ts, reason, order_id, from_status),
         )
+        if cur.rowcount == 0:
+            raise DomainError(
+                "INVALID_STATUS_TRANSITION",
+                f"다른 요청이 먼저 주문 상태를 바꿨습니다({from_status} -> ?). 다시 조회해 주세요.",
+                409,
+            )
         conn.execute(
             "INSERT INTO order_status_history (order_id, from_status, to_status, actor, changed_at) "
             "VALUES (?, ?, ?, ?, ?)",
