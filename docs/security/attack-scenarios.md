@@ -89,8 +89,8 @@
 |---|---|---|---|
 | 1 | S7 쿠폰 | `UPDATE coupons SET used_order_id = ? WHERE id = ? AND used_order_id IS NULL` + rowcount 0이면 롤백·409 | ✅ 12-02 |
 | 1 | S22 취소·반품 | `UPDATE orders SET status = ? WHERE id = ? AND status = ?`(이전 상태) + rowcount 0이면 409. 재고·쿠폰 복구는 그 다음에만 | ✅ 12-02 |
-| 2 | S2 | `/admin/*`·`POST /orders/{id}/status`에 `X-Admin-Token` 필수(A안: 토큰 1개). 데모 모드에선 /config로 화면에 전달 | ✅ 12-14 |
-| 2 | S3 | 익명 상태 변경은 401(12-14). 판매자/택배사 역할 구분(B안: 역할별 로그인)은 미수정 | 일부 |
+| 2 | S2 | `/admin/*`·`POST /orders/{id}/status`에 `X-Admin-Token` 필수(B안: 간이 인증, 토큰 1개). 데모 모드에선 /config로 화면에 전달 | ✅ 12-14 |
+| 2 | S3 | 익명 상태 변경은 401(12-14). 판매자/택배사 역할 구분(역할별 로그인)은 미수정 | 일부 |
 | 2 | S6 | 공개 데모의 QA 도구를 읽기 전용으로 하거나 `/qa/reset` 비활성. 또는 DEMO_MODE 토큰 공개 범위 재검토 | 미수정 |
 | 3 | S17 | 경로 id에 `Path(..., le=2**63-1)` 범위 제한 → 422 | 미수정 |
 | 3 | S16 | 데모라 보류 가능 (비밀번호 도입 시 같은 응답으로) | 미수정 |
