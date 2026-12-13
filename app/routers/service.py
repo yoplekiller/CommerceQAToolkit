@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, Query
 
 from app import services
-from app.deps import get_conn
+from app.deps import get_conn, require_admin_access
 from app.schemas import (
     CartAdd, CheckoutIn, LoginIn, OrderCreate, ProductRegister, ProductUpdate, QuoteIn, ReasonIn, StatusChange, UserCreate,
 )
@@ -99,7 +99,7 @@ def get_order(order_id: int, conn=Depends(get_conn)):
     return services.get_order(conn, order_id)
 
 
-@router.post("/orders/{order_id}/status")
+@router.post("/orders/{order_id}/status", dependencies=[Depends(require_admin_access)])
 def change_status(order_id: int, body: StatusChange, conn=Depends(get_conn)):
     """판매자/택배사 상태 변경 (한 단계씩, 구매확정·반품요청은 불가)"""
     return services.change_status_by_staff(conn, order_id, body.status, body.actor, body.reason)
@@ -123,19 +123,19 @@ def confirm_purchase(order_id: int, conn=Depends(get_conn)):
     return services.confirm_purchase(conn, order_id)
 
 
-@router.get("/admin/orders")
+@router.get("/admin/orders", dependencies=[Depends(require_admin_access)])
 def admin_list_orders(status: str | None = None, limit: int = Query(100, ge=1, le=200), conn=Depends(get_conn)):
     """판매자 어드민 주문 목록 (최신순, status 로 필터) + 상태별 건수"""
     return {"orders": services.list_orders(conn, status, limit), "counts": services.count_orders_by_status(conn)}
 
 
-@router.post("/admin/products", status_code=201)
+@router.post("/admin/products", status_code=201, dependencies=[Depends(require_admin_access)])
 def register_product(body: ProductRegister, conn=Depends(get_conn)):
     """판매자 상품 등록"""
     return services.register_product(conn, body.name, body.price, body.stock, body.max_per_order, body.is_active)
 
 
-@router.patch("/admin/products/{product_id}")
+@router.patch("/admin/products/{product_id}", dependencies=[Depends(require_admin_access)])
 def update_product(product_id: int, body: ProductUpdate, conn=Depends(get_conn)):
     """판매자 상품 수정 (가격 · 재고 · 구매 제한 · 판매중지/재개). 보낸 항목만 바뀐다"""
     changes = body.model_dump(exclude_unset=True)

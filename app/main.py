@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import qa_tools, services
 from app.db import connect, get_db_path, init_schema
+from app.deps import get_admin_token
 from app.routers import qa, service, slack
 from app.services import DomainError
 
@@ -56,10 +57,11 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     @app.get("/config", include_in_schema=False)
     def config():
-        """웹 화면 설정. 상태 전이표(이동 가능한 상태만 버튼으로 보여주기용)와, 데모 모드일 때만 QA 토큰을 내려준다."""
+        """웹 화면 설정. 상태 전이표(이동 가능한 상태만 버튼으로 보여주기용)와, 데모 모드일 때만 QA·판매자 토큰을 내려준다."""
         return {
             "demo_mode": is_demo_mode(),
             "qa_token": os.getenv("QA_TOKEN", "local-qa-token") if is_demo_mode() else None,
+            "admin_token": get_admin_token() if is_demo_mode() else None,
             "statuses": services.STATUSES,
             "transitions": {k: sorted(v) for k, v in services.ALLOWED_TRANSITIONS.items()},
         }

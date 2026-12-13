@@ -8,6 +8,7 @@ import pytest
 
 from app import slack_auth
 from app.slack_bot import CommandError, parse_command, verify_signature
+from tests.conftest import ADMIN_HEADERS
 
 SECRET = "test-signing-secret"
 
@@ -160,7 +161,7 @@ def test_orders_command_creates_orders_in_channel(client, slack):
     res = slack("주문 3건 무료배송 배송완료")
     assert res["response_type"] == "in_channel"
     assert "주문 3건 생성 (무료배송 → 배송완료)" in res["text"]
-    orders = client.get("/admin/orders").json()["orders"]
+    orders = client.get("/admin/orders", headers=ADMIN_HEADERS).json()["orders"]
     assert len(orders) == 3
     assert all(o["status"] == "DELIVERED" and o["shipping_fee"] == 0 for o in orders)
 
@@ -194,9 +195,9 @@ def test_reset_requires_confirm(client, slack):
     """'/qa 초기화'만 쓰면 실행되지 않고, '초기화 확인'이어야 데이터가 지워진다."""
     slack("주문 2건")
     assert slack("초기화")["response_type"] == "ephemeral"
-    assert len(client.get("/admin/orders").json()["orders"]) == 2
+    assert len(client.get("/admin/orders", headers=ADMIN_HEADERS).json()["orders"]) == 2
     slack("초기화 확인")
-    assert client.get("/admin/orders").json()["orders"] == []
+    assert client.get("/admin/orders", headers=ADMIN_HEADERS).json()["orders"] == []
 
 
 def test_help_is_private(slack):
@@ -247,7 +248,7 @@ def test_denied_message_tells_required_role_and_user_id(send):
 def test_channel_restriction(send, client):
     """허용 채널 밖에서는 관리자도 데이터 명령을 못 쓴다 (help · 내권한은 어디서나)."""
     assert "이 채널에서는" in send("주문", channel="C_RANDOM")["text"]
-    assert client.get("/admin/orders").json()["orders"] == []
+    assert client.get("/admin/orders", headers=ADMIN_HEADERS).json()["orders"] == []
     assert "🚫" not in send("내권한", channel="C_RANDOM")["text"]
 
 

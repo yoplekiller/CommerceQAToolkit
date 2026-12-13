@@ -5,7 +5,8 @@
 - 실제로 뚫린 것은 xfail(strict=True)로 표시하고 reason 맨 앞에 판정을 적는다.
   → 앱을 고치면 XPASS 가 나서 strict 때문에 실패함 = xfail 을 지우라는 신호.
 - 11-27은 판정만. 12-02에 S7·S22(경쟁 상태) 수정 → xfail 제거, 재발방지 테스트로 전환.
-- 나머지 뚫림(S2·S3·S16·S17)은 아직 미수정.
+- 12-14에 S2 수정(판매자 토큰) → 재발방지 테스트로 전환. S3는 익명 차단까지, 역할 구분은 남은 한계(xfail).
+- 나머지 뚫림(S16·S17)은 아직 미수정.
 """
 import re
 from pathlib import Path
@@ -14,6 +15,7 @@ import pytest
 
 from tests.api.conftest import PEN, SNEAKERS, EARPHONE, assert_error
 from tests.security.conftest import QA_HEADERS, fire_together
+from tests.conftest import ADMIN_HEADERS
 
 STATIC = Path(__file__).resolve().parents[2] / "app" / "static"
 
@@ -38,25 +40,47 @@ def test_s1_cannot_read_other_users_orders(shop, client):
     assert res.status_code in (401, 403)
 
 
-@xfail("뚫림", "/admin/* 인증 없음. 공개 데모에서 누구나 가격을 1원으로 바꿔 주문할 수 있음")
-def test_s2_admin_api_requires_auth(client, shop, user):
-    res = client.patch(f"/admin/products/{EARPHONE}", json={"price": 1})
-    assert res.status_code in (401, 403)
+# S2 수정(12-14): /admin/* · 상태 변경 API에 X-Admin-Token 필수 (11-27 실측: 무인증 PATCH 200 → 1원 주문 성립)
+ADMIN_CALLS = [
+    ("GET", "/admin/orders", None),
+    ("POST", "/admin/products", {"name": "공격상품", "price": 1, "stock": 1}),
+    ("PATCH", f"/admin/products/{EARPHONE}", {"price": 1}),
+    ("POST", "/orders/1/status", {"status": "PREPARING"}),
+]
 
 
-def test_s2_impact_demo(client, shop, user):
-    """S2 영향 확인: 가격 변경 → 1원 주문이 실제로 성립함 (뚫림의 증거, 통과 = 공격 성공)."""
-    assert client.patch(f"/admin/products/{EARPHONE}", json={"price": 1}).status_code == 200
+@pytest.mark.parametrize("method, path, body", ADMIN_CALLS)
+@pytest.mark.parametrize("token", [None, "", "local-qa-token", "admin", "wrong-token"])
+def test_s2_admin_api_requires_auth(client, method, path, body, token):
+    """토큰 없음 · 빈 값 · QA 토큰 · 추측 값 → 전부 401 (QA 토큰으로 판매자 API를 못 씀)."""
+    headers = {} if token is None else {"X-Admin-Token": token}
+    res = client.request(method, path, json=body, headers=headers)
+    assert res.status_code == 401, res.text
+
+
+def test_s2_one_won_attack_blocked(client, shop, user):
+    """S2 재발 방지: 무인증 가격 변경은 401이고 가격이 그대로 → 1원 주문 불가. 토큰이 있으면 정상 수정."""
+    before = client.get(f"/products/{EARPHONE}").json()["price"]
+    assert client.patch(f"/admin/products/{EARPHONE}", json={"price": 1}).status_code == 401
+    assert client.get(f"/products/{EARPHONE}").json()["price"] == before
     res = shop.order(user, {EARPHONE: 1})
     assert res.status_code == 201
-    assert res.json()["items_amount"] == 1
+    assert res.json()["items_amount"] == before
+    assert client.patch(f"/admin/products/{EARPHONE}", json={"price": 1}, headers=ADMIN_HEADERS).status_code == 200
 
 
-@xfail("뚫림", "actor를 요청 본문에서 받음. 누구나 택배사(carrier) 이름으로 상태 이력을 남길 수 있음")
-def test_s3_actor_cannot_be_forged(client, shop):
+def test_s3_anonymous_cannot_change_status(client, shop):
+    """S3 일부 수정: 익명 요청으로 택배사(carrier) 이름의 상태 이력을 남길 수 없음 (401)."""
     order = shop.order_in("SHIPPING")
     res = client.post(f"/orders/{order['id']}/status", json={"status": "DELIVERED", "actor": "carrier"})
-    # 안전하다면: 인증된 택배사만 가능 → 익명 요청은 거부
+    assert res.status_code == 401
+
+
+@xfail("남은 한계", "판매자/택배사 토큰이 하나라서, 판매자 토큰으로 carrier 이름의 이력을 남길 수 있음 (역할별 로그인 필요)")
+def test_s3_actor_cannot_be_forged(client, shop):
+    order = shop.order_in("SHIPPING")
+    res = client.post(f"/orders/{order['id']}/status", json={"status": "DELIVERED", "actor": "carrier"}, headers=ADMIN_HEADERS)
+    # 안전하다면: 택배사 인증으로만 carrier 이력 가능 → 판매자 토큰은 거부
     assert res.status_code in (401, 403)
 
 
@@ -64,7 +88,7 @@ def test_s3_actor_limited_to_staff_roles(client, shop):
     """actor 값 자체는 seller/carrier만 허용 (customer·admin·임의 문자열은 422) → 이 부분은 막힘."""
     order = shop.order_in("PAID")
     for fake in ("customer", "admin", "qa-tool", "<script>"):
-        res = client.post(f"/orders/{order['id']}/status", json={"status": "PREPARING", "actor": fake})
+        res = client.post(f"/orders/{order['id']}/status", json={"status": "PREPARING", "actor": fake}, headers=ADMIN_HEADERS)
         assert res.status_code == 422, fake
 
 
@@ -80,6 +104,12 @@ def test_s5_qa_tools_reject_missing_or_guessed_token(client, monkeypatch):
     assert client.post("/qa/seed").status_code == 401
     for guess in ("local-qa-token", "", "null", "admin", "REAL-SECRET-TOKEN"):
         assert client.post("/qa/seed", headers={"X-QA-Token": guess}).status_code == 401, guess
+
+
+@xfail("설계상 의도", "DEMO_MODE=true면 /admin 화면이 쓰도록 /config가 판매자 토큰도 내려줌 → 공개 데모에선 S2가 화면 경유로 여전히 가능 (S6과 같은 구조)")
+def test_s2_demo_config_does_not_leak_admin_token(client, monkeypatch):
+    monkeypatch.setenv("DEMO_MODE", "true")
+    assert client.get("/config").json()["admin_token"] is None
 
 
 @xfail("설계상 의도(영향 큼)", "DEMO_MODE=true면 /config가 QA 토큰을 그대로 내려줌 → 공개 데모에서 누구나 /qa/reset 가능")
@@ -206,7 +236,7 @@ def test_s11_abnormal_quantity_rejected_without_500(shop, user, qty):
 ])
 def test_s12_status_skip_or_reverse_rejected(client, shop, start, target):
     order = shop.order_in(start)
-    res = client.post(f"/orders/{order['id']}/status", json={"status": target})
+    res = client.post(f"/orders/{order['id']}/status", json={"status": target}, headers=ADMIN_HEADERS)
     # DELIVERED→CONFIRMED는 고객 전용이라 직원 API에서 403 STATUS_NOT_ALLOWED_FOR_ACTOR
     assert res.status_code in (400, 403, 409), res.text
 
@@ -216,9 +246,9 @@ def test_s13_returned_order_restores_coupon_only_once(client, shop, user):
     oid = shop.order(user, {PEN: 1}, cid).json()["id"]
     client.post(f"/qa/orders/{oid}/advance", json={"target_status": "DELIVERED"}, headers=QA_HEADERS)
     assert client.post(f"/orders/{oid}/return").status_code == 200
-    assert client.post(f"/orders/{oid}/status", json={"status": "RETURNED"}).status_code == 200
+    assert client.post(f"/orders/{oid}/status", json={"status": "RETURNED"}, headers=ADMIN_HEADERS).status_code == 200
     # 같은 주문을 다시 반품완료 시도 → 막혀야 함
-    assert client.post(f"/orders/{oid}/status", json={"status": "RETURNED"}).status_code == 409
+    assert client.post(f"/orders/{oid}/status", json={"status": "RETURNED"}, headers=ADMIN_HEADERS).status_code == 409
     # 복구된 쿠폰은 정확히 한 번 더 쓸 수 있음
     assert shop.order(user, {PEN: 1}, cid).status_code == 201
     assert_error(shop.order(user, {PEN: 1}, cid), 409, "COUPON_ALREADY_USED")
@@ -238,13 +268,13 @@ def test_s14_sql_injection_login(client, payload):
 
 @pytest.mark.parametrize("payload", SQLI)
 def test_s14_sql_injection_status_filter(client, payload):
-    res = client.get("/admin/orders", params={"status": payload})
+    res = client.get("/admin/orders", params={"status": payload}, headers=ADMIN_HEADERS)
     assert res.status_code == 400
     assert client.get("/products").status_code == 200  # 테이블이 살아 있음
 
 
 def test_s14_sql_injection_product_name_stored_as_text(client):
-    res = client.post("/admin/products", json={"name": "x'); DROP TABLE products;--", "price": 1000, "stock": 1})
+    res = client.post("/admin/products", json={"name": "x'); DROP TABLE products;--", "price": 1000, "stock": 1}, headers=ADMIN_HEADERS)
     assert res.status_code == 201
     assert any(p["name"] == "x'); DROP TABLE products;--" for p in client.get("/products").json())
 

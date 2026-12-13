@@ -5,6 +5,7 @@
 import pytest
 
 from tests.api.conftest import TISSUE, assert_error
+from tests.conftest import ADMIN_HEADERS
 
 ALLOWED = [
     ("PAID", "PREPARING"), ("PAID", "CANCELED"),
@@ -27,7 +28,7 @@ NOT_ALLOWED = [
 
 
 def change(client, order_id, status, actor="seller"):
-    return client.post(f"/orders/{order_id}/status", json={"status": status, "actor": actor})
+    return client.post(f"/orders/{order_id}/status", json={"status": status, "actor": actor}, headers=ADMIN_HEADERS)
 
 
 @pytest.mark.rule("R12")

@@ -170,10 +170,12 @@ def test_list_orders_filters_by_status_latest_first(client, qa):
 
 
 def test_web_page_and_config(client, monkeypatch):
-    """웹 화면이 열리고, QA 토큰은 데모 모드에서만 /config 로 내려간다."""
+    """웹 화면이 열리고, QA·판매자 토큰은 데모 모드에서만 /config 로 내려간다."""
     assert "Commerce QA Toolkit" in client.get("/").text
     config = client.get("/config").json()
     assert config["qa_token"] is None
+    assert config["admin_token"] is None
     assert config["transitions"]["SHIPPING"] == ["DELIVERED"]
     monkeypatch.setenv("DEMO_MODE", "true")
     assert client.get("/config").json()["qa_token"] == "local-qa-token"
+    assert client.get("/config").json()["admin_token"] == "local-admin-token"

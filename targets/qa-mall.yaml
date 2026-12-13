@@ -10,6 +10,7 @@ base_url: ${TARGET_BASE_URL:-http://127.0.0.1:8000}
 auth:
   headers:
     X-QA-Token: ${QA_TOKEN:-local-qa-token}     # 쿠폰 발급 · 재고 조정에만 필요 (QA Mall 은 쿠폰 발급 API 가 /qa 아래)
+    X-Admin-Token: ${ADMIN_TOKEN:-local-admin-token}  # 판매자/택배사 상태 변경 (보안 S2 수정 후 필요)
 
 statuses:
   PAID: PAID

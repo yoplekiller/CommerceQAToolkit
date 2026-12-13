@@ -36,7 +36,8 @@
     <a href="/admin" class="active" data-testid="nav-admin">판매자 어드민</a>
   </nav>
   <div class="right">
-    <span class="sub">데모라 판매자 로그인 없이 열려 있습니다</span>
+    <span id="demo-badge" class="badge-demo" hidden>DEMO · 판매자 토큰 자동 입력</span>
+    <input id="admin-token" type="password" placeholder="X-Admin-Token" data-testid="admin-token" hidden>
   </div>
 </header>
 
@@ -262,10 +263,23 @@ document.querySelector(".bulk").onclick = async (e) => {
 };
 
 $("refresh").onclick = () => refreshAll();
+// 판매자 API는 X-Admin-Token 필요 (보안 S2). 데모 모드면 /config 가 토큰을 내려주고, 아니면 직접 입력
+window.apiHeaders = () => ({ "X-Admin-Token": $("admin-token").value });
+$("admin-token").onchange = () => { localStorage.setItem("adminToken", $("admin-token").value); refreshAll(); };
 
 const refreshAll = () => Promise.all([loadOrders(), loadProducts()]).catch(() => {});
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshAll(); });
-refreshAll();
+(async function init() {
+  const config = await (await fetch("/config")).json();
+  if (config.demo_mode) {
+    $("admin-token").value = config.admin_token;
+    $("demo-badge").hidden = false;
+  } else {
+    $("admin-token").hidden = false;
+    $("admin-token").value = localStorage.getItem("adminToken") || "local-admin-token";
+  }
+  await refreshAll();
+})();
 </script>
 </body>
 </html>

@@ -26,7 +26,7 @@
 | # | 시나리오 | 공격 방법 | 코드상 예상 | 판정 |
 |---|---|---|---|---|
 | S1 | 남의 주문·쿠폰·장바구니 조회 (IDOR) | `GET /users/2/orders`, `GET /orders/{남의id}` | 인증 없음 → 뚫림 (0번 결정에 따라 범위 정함) | **설계상 의도** (인증 없음, 0번 결정 대기) |
-| S2 | 아무나 판매자 어드민 API 호출 | `PATCH /admin/products/1 {"price": 1}` → 1원에 주문 | `/admin/*`도 인증 없음 → **공개 데모에서 누구나 가격·재고 변경 가능** | **뚫림 · 높음** — PATCH 200 후 무선 이어폰 1원 주문 201 성립 |
+| S2 | 아무나 판매자 어드민 API 호출 | `PATCH /admin/products/1 {"price": 1}` → 1원에 주문 | `/admin/*`도 인증 없음 → **공개 데모에서 누구나 가격·재고 변경 가능** | **뚫림 · 높음** — PATCH 200 후 무선 이어폰 1원 주문 201 성립 → **12-14 수정** (아래 4번) |
 | S3 | 고객이 판매자/택배사 행세 | `POST /orders/{id}/status {"status":"SHIPPING","actor":"carrier"}` | `actor`를 요청 본문에서 받음 → 위조 가능. 상태 이력의 "변경주체"를 믿을 수 없음 | **뚫림 · 중간** — 익명 요청으로 carrier 이력 생성. 단 actor 값은 seller/carrier만 허용(customer·admin 등 422) |
 | S4 | 남의 주문 취소·반품·구매확정 | `POST /orders/{남의id}/cancel` | 주문 주인 확인 없음 → 뚫림 | **설계상 의도** (S1과 같은 원인) |
 | S5 | QA 도구 토큰 없이/추측해서 호출 | `X-QA-Token` 생략, `local-qa-token` | Render는 `generateValue: true`라 기본값 아님. 단 환경변수 없으면 기본값 `local-qa-token`으로 열림 | **막힘** — 토큰 없음·추측값 5종 전부 401 |
@@ -83,13 +83,14 @@
 - S22·S6 진짜 원인은 처음 목록에 없었고, 테스트를 쓰면서 코드를 다시 읽다가 찾음. 단 이것도 Claude가 찾은 것이라 "사람이 찾은 것" 칸은 아직 비어 있음 (Burp 실습으로 채울 칸).
 - 경쟁 상태 테스트는 매번 재현된다는 보장이 없어서 `xfail(strict=False)`. 나머지 뚫림은 `xfail(strict=True)` → 고치면 XPASS로 실패해서 xfail을 지우라고 알려줌.
 
-## 4. 수정 (S7·S22 완료 12-02, 나머지는 인증 A/B 결정과 함께)
+## 4. 수정 (S7·S22 완료 12-02, S2 완료·S3 일부 12-14)
 
 | 우선 | 대상 | 고치는 방법 | 상태 |
 |---|---|---|---|
 | 1 | S7 쿠폰 | `UPDATE coupons SET used_order_id = ? WHERE id = ? AND used_order_id IS NULL` + rowcount 0이면 롤백·409 | ✅ 12-02 |
 | 1 | S22 취소·반품 | `UPDATE orders SET status = ? WHERE id = ? AND status = ?`(이전 상태) + rowcount 0이면 409. 재고·쿠폰 복구는 그 다음에만 | ✅ 12-02 |
-| 2 | S2·S3 | 인증 B안 결정 후 `/admin/*`·상태 변경 API에 판매자/택배사 인증 | 미수정 |
+| 2 | S2 | `/admin/*`·`POST /orders/{id}/status`에 `X-Admin-Token` 필수(A안: 토큰 1개). 데모 모드에선 /config로 화면에 전달 | ✅ 12-14 |
+| 2 | S3 | 익명 상태 변경은 401(12-14). 판매자/택배사 역할 구분(B안: 역할별 로그인)은 미수정 | 일부 |
 | 2 | S6 | 공개 데모의 QA 도구를 읽기 전용으로 하거나 `/qa/reset` 비활성. 또는 DEMO_MODE 토큰 공개 범위 재검토 | 미수정 |
 | 3 | S17 | 경로 id에 `Path(..., le=2**63-1)` 범위 제한 → 422 | 미수정 |
 | 3 | S16 | 데모라 보류 가능 (비밀번호 도입 시 같은 응답으로) | 미수정 |

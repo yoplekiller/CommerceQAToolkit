@@ -17,6 +17,9 @@ services:
         value: "true"
       - key: QA_TOKEN
         generateValue: true
+      # 판매자 어드민·상태 변경 API 토큰 (보안 S2). 데모 모드라 /admin 화면엔 자동 입력됨
+      - key: ADMIN_TOKEN
+        generateValue: true
       - key: PUBLIC_BASE_URL
         value: https://commerce-qa-toolkit.onrender.com
       # Slack 앱의 Signing Secret. 값은 Render 대시보드에서 직접 입력 (레포에 넣지 않음)

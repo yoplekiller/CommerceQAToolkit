@@ -2,6 +2,7 @@
 import pytest
 
 from tests.api.conftest import PEN, SNEAKERS, TISSUE, WATER, assert_error
+from tests.conftest import ADMIN_HEADERS
 
 
 def quote(client, user_id, items=None, coupon_id=None):
@@ -93,7 +94,7 @@ def test_admin_orders_filter_and_counts(client, shop):
     shop.order_in("PAID")
     shop.order_in("PAID")
     shop.order_in("SHIPPING")
-    data = client.get("/admin/orders?status=PAID").json()
+    data = client.get("/admin/orders?status=PAID", headers=ADMIN_HEADERS).json()
     assert [o["status"] for o in data["orders"]] == ["PAID", "PAID"]
     assert data["counts"]["PAID"] == 2
     assert data["counts"]["SHIPPING"] == 1
@@ -102,4 +103,4 @@ def test_admin_orders_filter_and_counts(client, shop):
 
 def test_admin_orders_invalid_status(client):
     """존재하지 않는 상태로 거르면 INVALID_STATUS."""
-    assert_error(client.get("/admin/orders?status=LOST"), 400, "INVALID_STATUS")
+    assert_error(client.get("/admin/orders?status=LOST", headers=ADMIN_HEADERS), 400, "INVALID_STATUS")

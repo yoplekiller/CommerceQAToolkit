@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 QA_HEADERS = {"X-QA-Token": "local-qa-token"}
+ADMIN_HEADERS = {"X-Admin-Token": "local-admin-token"}  # 판매자/택배사 API (보안 S2)
 SPEC_PATH = Path(__file__).resolve().parents[1] / "docs" / "SPEC.md"
 # 규칙 목록은 SPEC 의 규칙 표(| R1 | ... |)에서 읽는다 → 규칙을 추가해도 여기를 고칠 필요 없음
 ALL_RULES = re.findall(r"^\| (R\d+) \|", SPEC_PATH.read_text(encoding="utf-8"), flags=re.MULTILINE)
@@ -18,6 +19,7 @@ def client(tmp_path, monkeypatch):
     """임시 DB 로 앱을 띄우고 시드 데이터를 넣은 테스트 클라이언트."""
     monkeypatch.delenv("QA_TOKEN", raising=False)
     monkeypatch.delenv("QA_TOOLS_ENABLED", raising=False)
+    monkeypatch.delenv("ADMIN_TOKEN", raising=False)
     client = TestClient(create_app(str(tmp_path / "test.db")))
     assert client.post("/qa/seed", headers=QA_HEADERS).status_code == 200
     return client
