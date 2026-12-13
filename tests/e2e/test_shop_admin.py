@@ -27,6 +27,9 @@ def shop(page, buyer):
     page.get_by_test_id("login-email").fill(buyer["email"])
     page.get_by_test_id("login-button").click()
     expect(page.get_by_test_id("login-user")).to_contain_text(buyer["email"])
+    # 로그인 직후 상품 목록을 다시 그리면 수량 입력이 1로 초기화됨 → 다시 그리기가 끝날 때까지 대기
+    # (12-14 CI flaky: 수량 2를 입력했는데 1개만 담김)
+    page.wait_for_load_state("networkidle")
     return page
 
 
@@ -64,6 +67,7 @@ def test_unavailable_products_cannot_be_ordered(page):
 def test_cart_shows_free_shipping_boundary(shop):
     """장바구니 금액은 서버 주문서 계산 결과: 19,800원 미만이면 배송비와 남은 금액 안내, 이상이면 무료배송 (R7)."""
     shop.get_by_test_id(f"qty-{WATER}").fill("2")
+    expect(shop.get_by_test_id(f"qty-{WATER}")).to_have_value("2")
     shop.get_by_test_id(f"add-cart-{WATER}").click()
     expect(shop.get_by_test_id("quote-shipping")).to_have_text("3,000원")
     expect(shop.get_by_test_id("free-shipping-hint")).to_have_text("7,840원 더 담으면 무료배송")  # 19,800 - 11,960
