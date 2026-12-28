@@ -150,7 +150,7 @@ async function loadOrders() {
     const products = o.items.map((i) => `${esc(i.product_name)} (${i.quantity}개)`).join(", ");
     const history = openHistory.has(o.id)
       ? `<tr class="history"><td></td><td colspan="8">${o.history.map((h) =>
-          `${esc(h.changed_at)} · ${h.from_status ? STATUS_LABEL[h.from_status] : "-"} → ${STATUS_LABEL[h.to_status]} (${esc(h.actor)})`).join("<br>")}</td></tr>`
+          `${esc(kst(h.changed_at))} · ${h.from_status ? STATUS_LABEL[h.from_status] : "-"} → ${STATUS_LABEL[h.to_status]} (${esc(h.actor)})`).join("<br>")}</td></tr>`
       : "";
     return `<tr data-testid="order-row-${o.id}">
       <td><span class="link" data-history="${o.id}">#${o.id}</span></td>
@@ -203,7 +203,7 @@ $("coupon-btn").onclick = (e) => withButton(e.target, async () => {
     user_id: numOrNull("coupon-user"), discount_type: $("coupon-type").value,
     value: Number($("coupon-value").value), expires_in_days: Number($("coupon-days").value),
   });
-  $("coupon-result").textContent = `쿠폰 #${c.id} ${c.code} · 만료 ${c.expires_at}`;
+  $("coupon-result").textContent = `쿠폰 #${c.id} ${c.code} · 만료 ${kst(c.expires_at)}`;
   toast(`쿠폰 #${c.id}를 발급했습니다.`);
 });
 

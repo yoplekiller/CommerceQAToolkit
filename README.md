@@ -14,7 +14,7 @@
 
 ## 테스트 269개가 다 통과했는데, 재고 10개가 30~40개가 됐다
 
-(269개는 11-27 당시 API 테스트 수. 동시 요청·보안 테스트를 더한 지금은 전체 323개)
+(269개는 11-27 당시 API 테스트 수. 동시 요청·보안 테스트를 더한 지금은 전체 328개)
 
 요청을 하나씩 순서대로 보내는 API 테스트는 전부 통과했다. 보안 점검을 하면서 **같은 요청을 동시에 10건** 보내는 테스트를 추가하자, 가장 위험한 버그 2개가 그때 처음 드러났다.
 
@@ -218,7 +218,7 @@ $ python qatool.py orders advance 1 --to RETURNED
 pip install -r requirements-dev.txt
 python -m playwright install chromium
 
-pytest                 # 전체 323건: 312 통과 + 알려진 취약점·한계 11 xfail (끝에 SPEC 규칙별 테스트 수 출력)
+pytest                 # 전체 328건: 317 통과 + 알려진 취약점·한계 11 xfail (끝에 SPEC 규칙별 테스트 수 출력)
 pytest -m "not e2e"    # 브라우저 없이 API + QA 도구만
 pytest -m e2e          # 웹 화면 E2E 만
 pytest --rule R7       # 특정 규칙(docs/SPEC.md) 테스트만

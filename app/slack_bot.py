@@ -21,6 +21,7 @@ import time
 
 from app import qa_tools, services, slack_auth
 from app.services import DomainError
+from app.timefmt import to_kst
 
 SCENARIO_ALIASES = {
     "기본": "basic", "여러상품": "multi_item", "다건": "multi_item",
@@ -237,7 +238,7 @@ def execute(conn: sqlite3.Connection, parsed: dict, actor: str = "slack") -> str
     if action == "show":
         order = services.get_order(conn, parsed["order_id"])
         history = "\n".join(
-            f"   {h['changed_at'][11:19]} {STATUS_LABEL[h['to_status']]} ({h['actor']})" for h in order["history"]
+            f"   {to_kst(h['changed_at'])[11:]} {STATUS_LABEL[h['to_status']]} ({h['actor']})" for h in order["history"]
         )
         return f"🔎 주문 #{order['id']} · 회원 #{order['user_id']}\n{_order_line(order)}\n{history}"
 
@@ -284,7 +285,7 @@ def _audit_text(conn: sqlite3.Connection, limit: int) -> str:
         return "기록이 없습니다."
     mark = {"ok": "✅", "denied": "🚫", "error": "❌"}
     return f"📜 최근 {len(rows)}건\n" + "\n".join(
-        f"{mark.get(r['result'], '•')} {r['at'][5:16].replace('T', ' ')} {r['user_name'] or r['user_id']} `/qa {r['command']}`"
+        f"{mark.get(r['result'], '•')} {to_kst(r['at'])[5:16]} {r['user_name'] or r['user_id']} `/qa {r['command']}`"
         + (f" — {r['detail']}" if r["result"] != "ok" and r["detail"] else "")
         for r in rows
     )

@@ -5,6 +5,8 @@ const STATUS_LABEL = {
 };
 const $ = (id) => document.getElementById(id);
 const won = (n) => n.toLocaleString("ko-KR");
+// 서버 시간(UTC)을 한국 시간 "YYYY-MM-DD HH:MM:SS" 로 바꾼다. 브라우저 시간대와 상관없이 항상 +9시간
+const kst = (iso) => new Date(new Date(iso).getTime() + 9 * 3600 * 1000).toISOString().slice(0, 19).replace("T", " ");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const numOrNull = (id) => ($(id).value === "" ? null : Number($(id).value));
 const statusBadge = (s) => `<span class="status s-${s}" data-testid="status-badge">${STATUS_LABEL[s] || s}</span>`;

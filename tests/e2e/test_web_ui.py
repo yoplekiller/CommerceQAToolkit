@@ -1,4 +1,6 @@
 """QA 도구 웹 화면 E2E (Playwright). 로케이터는 전부 data-testid, 대기는 expect 자동 대기."""
+from datetime import datetime, timedelta
+
 import pytest
 from playwright.sync_api import expect
 
@@ -91,3 +93,23 @@ def test_reset_requires_second_click(app_page, qa):
     seed.click()
     expect(page.get_by_test_id("order-row-1")).to_have_count(0)
     expect(page.get_by_test_id("order-table")).to_contain_text("주문이 없습니다")
+
+
+@pytest.mark.parametrize("path", ["/", "/shop", "/admin"])
+def test_kst_conversion_crosses_date(page, path):
+    """세 화면 공통 kst(): UTC 15시는 한국 시간으로 다음 날 0시다 (날짜 · 연도까지 넘어간다)."""
+    page.goto(path)
+    assert page.evaluate("kst('2026-12-28T15:00:11+00:00')") == "2026-12-29 00:00:11"
+    assert page.evaluate("kst('2026-12-31T14:59:59+00:00')") == "2026-12-31 23:59:59"
+    assert page.evaluate("kst('2026-12-31T15:00:00+00:00')") == "2027-01-01 00:00:00"
+
+
+def test_history_is_shown_in_kst(app_page, qa):
+    """QA 도구 이력에 서버의 UTC 시간이 아니라 +9시간 한 한국 시간이 보인다."""
+    order = qa("POST", "/orders/generate", {"count": 1, "target_status": "PAID"})[0]
+    utc = datetime.fromisoformat(order["created_at"])
+    page = app_page
+    page.get_by_test_id("order-refresh").click()
+    page.get_by_test_id("order-row-1").get_by_text("#1").click()
+    expect(page.locator("tr.history")).to_contain_text((utc + timedelta(hours=9)).strftime("%Y-%m-%d %H:%M:%S"))
+    expect(page.locator("tr.history")).not_to_contain_text("+00:00")

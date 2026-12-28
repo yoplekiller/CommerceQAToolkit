@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import time
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 import pytest
@@ -173,6 +174,15 @@ def test_advance_command_records_slack_actor(client, slack):
     assert "결제완료 → *반품완료*" in res["text"]
     history = client.get("/orders/1").json()["history"]
     assert [h["actor"] for h in history[1:]] == ["slack:u_admin"] * 5
+
+
+def test_times_are_shown_in_kst(client, slack, monkeypatch):
+    """UTC 15:00:11 에 만든 주문은 조회 이력에 한국 시간(다음 날 00:00:11)으로 보이고, 로그도 한국 날짜로 보인다."""
+    monkeypatch.setattr("app.services.now", lambda: datetime(2026, 12, 28, 15, 0, 11, tzinfo=timezone.utc))
+    slack("주문 1건 결제완료")
+    assert client.get("/orders/1").json()["created_at"] == "2026-12-28T15:00:11+00:00"  # 저장 · API 는 UTC 유지
+    assert "00:00:11 결제완료" in slack("조회 1")["text"]
+    assert "12-29 00:00" in slack("로그 10")["text"]
 
 
 def test_domain_error_is_private_message(slack):

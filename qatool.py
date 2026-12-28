@@ -16,6 +16,8 @@ import unicodedata
 import click
 import requests
 
+from app.timefmt import to_kst
+
 BASE_URL = os.getenv("QA_BASE_URL", "http://127.0.0.1:8000")
 QA_TOKEN = os.getenv("QA_TOKEN", "local-qa-token")
 STATUSES = ["PAID", "PREPARING", "SHIPPING", "DELIVERED", "CONFIRMED", "CANCELED", "RETURN_REQUESTED", "RETURNED"]
@@ -110,7 +112,7 @@ def coupon(user_id, discount_type, value, min_order_amount, max_discount, expire
         "user_id": user_id, "discount_type": discount_type, "value": value,
         "min_order_amount": min_order_amount, "max_discount": max_discount, "expires_in_days": expires_days,
     })
-    click.echo(f"#{c['id']} {c['code']} {c['discount_type']} {c['value']} (만료 {c['expires_at']})")
+    click.echo(f"#{c['id']} {c['code']} {c['discount_type']} {c['value']} (만료 {to_kst(c['expires_at'])})")
 
 
 @cli.command()
@@ -172,7 +174,7 @@ def orders_show(order_id):
     order = call("GET", f"/orders/{order_id}")
     print_orders([order])
     for h in order["history"]:
-        click.echo(f"  {h['changed_at']}  {h['from_status'] or '-':<16} -> {h['to_status']:<16} ({h['actor']})")
+        click.echo(f"  {to_kst(h['changed_at'])}  {h['from_status'] or '-':<16} -> {h['to_status']:<16} ({h['actor']})")
 
 
 # ---------- 외부 서비스 (targets/*.yaml) ----------

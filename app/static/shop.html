@@ -291,7 +291,7 @@ async function loadOrders() {
   $("orders").innerHTML = orders.map((o) => `<div class="order" data-testid="my-order-${o.id}">
     <div class="order-head">
       <b>주문 #${o.id}</b>${statusBadge(o.status)}
-      <span class="desc" style="margin:0">${esc(o.created_at.replace("T", " ").slice(0, 16))}</span>
+      <span class="desc" style="margin:0">${esc(kst(o.created_at).slice(0, 16))}</span>
       <span class="total">${won(o.total_amount)}원</span>
     </div>
     <div class="order-items">${o.items.map((i) => `${esc(i.product_name)} × ${i.quantity}`).join(", ")}
@@ -299,7 +299,7 @@ async function loadOrders() {
     ${renderSteps(o)}
     <div class="order-actions">${orderActions(o)}</div>
     ${openTimeline.has(o.id) ? `<div class="timeline" data-testid="timeline-body-${o.id}">${o.history.map((h) =>
-      `${esc(h.changed_at.replace("T", " ").slice(0, 19))} · ${STATUS_LABEL[h.to_status]} (${esc(h.actor)})`).join("<br>")}</div>` : ""}
+      `${esc(kst(h.changed_at))} · ${STATUS_LABEL[h.to_status]} (${esc(h.actor)})`).join("<br>")}</div>` : ""}
   </div>`).join("");
 }
 

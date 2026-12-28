@@ -137,12 +137,12 @@ async function loadOrders() {
     const detail = openDetail.has(o.id) ? `<tr class="detail" data-testid="admin-detail-${o.id}"><td></td><td colspan="7"><div class="detail-grid">
         <div><h4>주문 상품</h4>${o.items.map((i) => `${esc(i.product_name)} ${won(i.unit_price)}원 × ${i.quantity}`).join("<br>")}</div>
         <div><h4>결제 내역</h4>상품 ${won(o.items_amount)}원<br>배송비 ${won(o.shipping_fee)}원<br>할인 -${won(o.discount_amount)}원${o.coupon_id ? ` (쿠폰 #${o.coupon_id})` : ""}<br><b>결제 ${won(o.total_amount)}원</b></div>
-        <div><h4>처리 이력</h4>${o.history.map((h) => `${esc(h.changed_at.slice(11, 19))} ${STATUS_LABEL[h.to_status]} (${esc(h.actor)})`).join("<br>")}${o.cancel_reason ? `<br>사유: ${esc(o.cancel_reason)}` : ""}</div>
+        <div><h4>처리 이력</h4>${o.history.map((h) => `${esc(kst(h.changed_at).slice(11, 19))} ${STATUS_LABEL[h.to_status]} (${esc(h.actor)})`).join("<br>")}${o.cancel_reason ? `<br>사유: ${esc(o.cancel_reason)}` : ""}</div>
       </div></td></tr>` : "";
     return `<tr data-testid="admin-order-${o.id}">
       <td><input type="checkbox" data-check="${o.id}" ${selected.has(o.id) ? "checked" : ""} data-testid="check-${o.id}"></td>
       <td><span class="link" data-detail="${o.id}">#${o.id}</span></td>
-      <td>${esc(o.created_at.replace("T", " ").slice(5, 16))}</td>
+      <td>${esc(kst(o.created_at).slice(5, 16))}</td>
       <td>${o.user_id}</td>
       <td>${o.items.map((i) => `${esc(i.product_name)} × ${i.quantity}`).join(", ")}</td>
       <td class="num"><b>${won(o.total_amount)}</b></td>
